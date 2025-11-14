@@ -132,6 +132,9 @@ function Dashboard({ token, onLogout }) {
   const [logText, setLogText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [otaStatus, setOtaStatus] = useState(null);
+  const [otaMessage, setOtaMessage] = useState("");
+  const [otaLoading, setOtaLoading] = useState(false);
 
   const refreshData = async () => {
     try {
@@ -142,8 +145,30 @@ function Dashboard({ token, onLogout }) {
       ]);
       setModels(modelsResponse.models);
       setLogText(logResponse.log);
+      await refreshOTAStatus();
     } catch (err) {
       setError(err.message || "Failed to refresh data");
+      if (err.status === 401) {
+        onLogout();
+      }
+    }
+  };
+
+  const refreshOTAStatus = async () => {
+    try {
+      const response = await apiRequest("/admin/api/ota/status", { method: "GET" }, token);
+      setOtaStatus(response.status);
+    } catch (err) {
+      setOtaStatus({
+        enabled: false,
+        current_version: null,
+        available_version: null,
+        last_checked_at: null,
+        release_notes: null,
+        downloaded: false,
+        image: null,
+        status: err.message || "OTA status unavailable",
+      });
       if (err.status === 401) {
         onLogout();
       }
@@ -174,6 +199,54 @@ function Dashboard({ token, onLogout }) {
     }
   };
 
+  const handleOTACheck = async () => {
+    if (!otaStatus || !otaStatus.enabled) {
+      return;
+    }
+    try {
+      setOtaLoading(true);
+      setOtaMessage("");
+      const response = await apiRequest(
+        "/admin/api/ota/check",
+        { method: "POST" },
+        token
+      );
+      setOtaStatus(response.status);
+      setOtaMessage(response.message);
+    } catch (err) {
+      setOtaMessage(err.message || "Failed to check for updates");
+      if (err.status === 401) {
+        onLogout();
+      }
+    } finally {
+      setOtaLoading(false);
+    }
+  };
+
+  const handleOTAApply = async () => {
+    if (!otaStatus || !otaStatus.enabled) {
+      return;
+    }
+    try {
+      setOtaLoading(true);
+      setOtaMessage("");
+      const response = await apiRequest(
+        "/admin/api/ota/apply",
+        { method: "POST" },
+        token
+      );
+      setOtaStatus(response.status);
+      setOtaMessage(response.message);
+    } catch (err) {
+      setOtaMessage(err.message || "Failed to apply update");
+      if (err.status === 401) {
+        onLogout();
+      }
+    } finally {
+      setOtaLoading(false);
+    }
+  };
+
   return (
     <>
       <div className="card">
@@ -194,6 +267,50 @@ function Dashboard({ token, onLogout }) {
           loading={loading}
         />
       </div>
+      {otaStatus ? (
+        <div className="card">
+          <h2>Software Updates</h2>
+          <p>
+            <strong>Current version:</strong> {otaStatus.current_version || "unknown"}
+          </p>
+          <p>
+            <strong>Status:</strong> {otaStatus.status}
+          </p>
+          {otaStatus.last_checked_at ? (
+            <p className="muted">Last checked: {new Date(otaStatus.last_checked_at).toLocaleString()}</p>
+          ) : null}
+          {otaStatus.available_version ? (
+            <p>
+              <strong>Available version:</strong> {otaStatus.available_version}
+            </p>
+          ) : null}
+          {otaStatus.release_notes ? (
+            <details style={{ marginBottom: "1rem" }}>
+              <summary>Release notes</summary>
+              <pre className="release-notes">{otaStatus.release_notes}</pre>
+            </details>
+          ) : null}
+          <div>
+            <button onClick={handleOTACheck} disabled={otaLoading || !otaStatus.enabled}>
+              {otaLoading ? "Checking..." : "Check for updates"}
+            </button>
+            <button
+              className="secondary"
+              onClick={handleOTAApply}
+              disabled={
+                otaLoading ||
+                !otaStatus.enabled ||
+                !otaStatus.available_version ||
+                !otaStatus.downloaded
+              }
+              style={{ marginLeft: "0.5rem" }}
+            >
+              Apply update
+            </button>
+          </div>
+          {otaMessage ? <div className="info">{otaMessage}</div> : null}
+        </div>
+      ) : null}
       <div className="card">
         <h2>Recent Logs</h2>
         <textarea value={logText} readOnly />

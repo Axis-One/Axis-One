@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 import yaml
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field, ValidationError, validator
+from pydantic import AnyHttpUrl, BaseModel, Field, ValidationError, validator
 
 
 class ModelConfig(BaseModel):
@@ -65,6 +65,53 @@ class AdminConfig(BaseModel):
     )
 
 
+class OTAConfig(BaseModel):
+    """Configuration for the OTA updater."""
+
+    enabled: bool = Field(default=False, description="Whether OTA updates are enabled.")
+    current_version: str = Field(default="0.0.0", description="Currently running software version.")
+    manifest_url: AnyHttpUrl | None = Field(
+        default=None,
+        description="URL of the signed update manifest provided by the update server.",
+    )
+    download_dir: Path = Field(
+        default=Path("./updates"),
+        description="Directory used to store downloaded update artifacts before applying them.",
+    )
+    signature_secret: str | None = Field(
+        default=None,
+        description="Shared secret used to verify manifest signatures (HMAC-SHA256).",
+    )
+    apply_command: List[str] | None = Field(
+        default=None,
+        description="Command executed to apply the downloaded update (for example docker load/run).",
+    )
+    rollback_command: List[str] | None = Field(
+        default=None,
+        description="Command executed to roll back when an update fails.",
+    )
+
+    @validator("download_dir", pre=True)
+    def _expand_download_dir(cls, value: Any) -> Path:
+        if isinstance(value, Path):
+            return value.expanduser()
+        if isinstance(value, str):
+            return Path(value).expanduser()
+        raise TypeError("ota.download_dir must be a filesystem path")
+
+    @validator("manifest_url")
+    def _require_manifest_url(cls, value: AnyHttpUrl | None, values: Dict[str, Any]) -> AnyHttpUrl | None:
+        if values.get("enabled") and value is None:
+            raise ValueError("ota.manifest_url must be provided when OTA updates are enabled")
+        return value
+
+    @validator("signature_secret")
+    def _require_signature_secret(cls, value: Optional[str], values: Dict[str, Any]) -> Optional[str]:
+        if values.get("enabled") and not value:
+            raise ValueError("ota.signature_secret must be provided when OTA updates are enabled")
+        return value
+
+
 class Settings(BaseModel):
     """Application configuration settings."""
 
@@ -76,6 +123,10 @@ class Settings(BaseModel):
         description="Configuration for the embeddings endpoint runtime.",
     )
     admin: AdminConfig = Field(description="Configuration for the embedded admin dashboard.")
+    ota: OTAConfig | None = Field(
+        default=None,
+        description="Configuration for the OTA updater. Leave unset or disabled to turn the feature off.",
+    )
 
     @validator("models")
     def _ensure_models(cls, value: list[ModelConfig]) -> list[ModelConfig]:
@@ -166,6 +217,19 @@ def load_settings(config_path: Path | None = None) -> Settings:
             admin_config.setdefault("password", env_password)
     if "username" not in admin_config:
         admin_config.setdefault("username", "admin")
+
+    ota_config_raw = config_data.get("ota")
+    ota_config: Dict[str, Any] | None
+    if ota_config_raw is not None:
+        if not isinstance(ota_config_raw, dict):
+            raise ValueError("`ota` configuration must be a mapping when provided.")
+        ota_config = dict(ota_config_raw)
+        if "signature_secret" not in ota_config:
+            env_secret = os.getenv("OPENAI_APPLIANCE_OTA_SECRET")
+            if env_secret:
+                ota_config.setdefault("signature_secret", env_secret)
+    else:
+        ota_config = None
     try:
         settings = Settings(
             api_key=api_key,
@@ -173,6 +237,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
             default_model_id=default_model_id,
             embedding=EmbeddingConfig(**embedding_config),
             admin=AdminConfig(**admin_config),
+            ota=OTAConfig(**ota_config) if ota_config else None,
         )
     except ValidationError as exc:
         raise ValueError(f"Invalid configuration: {exc}") from exc

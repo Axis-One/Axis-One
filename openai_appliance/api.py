@@ -30,6 +30,7 @@ from .metrics import (
     record_chat_completion_metrics,
     record_embedding_metrics,
 )
+from .ota import OTAStatus, OTAUnavailableError, OTAUpdater
 from .registry import ModelRegistry
 from .runtime import RuntimeCache
 from .schemas import (
@@ -41,6 +42,9 @@ from .schemas import (
     DashboardModelActionResponse,
     DashboardModelInfo,
     DashboardModelsResponse,
+    DashboardOTAActionResponse,
+    DashboardOTAStatus,
+    DashboardOTAStatusResponse,
     EmbeddingData,
     EmbeddingRequest,
     EmbeddingResponse,
@@ -68,6 +72,11 @@ _SETTINGS: Settings = load_settings()
 _REGISTRY = ModelRegistry(_SETTINGS.models, _SETTINGS.default_model_id)
 _RUNTIME_CACHE = RuntimeCache()
 _EMBEDDING_RUNTIME = EmbeddingRuntime(_SETTINGS.embedding)
+_OTA_UPDATER: OTAUpdater | None
+if _SETTINGS.ota and _SETTINGS.ota.enabled:
+    _OTA_UPDATER = OTAUpdater(_SETTINGS.ota)
+else:
+    _OTA_UPDATER = None
 init_auth(_SETTINGS)
 _configure_logging()
 initialize_model_metrics(model.id for model in _REGISTRY.list_models())
@@ -95,6 +104,32 @@ def _serialize_model_info() -> List[DashboardModelInfo]:
             )
         )
     return items
+
+
+def _serialize_ota_status(status: OTAStatus | None = None) -> DashboardOTAStatus:
+    if _OTA_UPDATER is None:
+        return DashboardOTAStatus(
+            enabled=False,
+            current_version=None,
+            available_version=None,
+            last_checked_at=None,
+            release_notes=None,
+            downloaded=False,
+            image=None,
+            status="OTA updates are disabled",
+        )
+
+    ota_status = status or _OTA_UPDATER.get_status()
+    return DashboardOTAStatus(
+        enabled=True,
+        current_version=ota_status.current_version,
+        available_version=ota_status.available_version,
+        last_checked_at=ota_status.last_checked_at.isoformat() if ota_status.last_checked_at else None,
+        release_notes=ota_status.release_notes,
+        downloaded=ota_status.downloaded,
+        image=ota_status.image,
+        status=ota_status.status,
+    )
 
 
 @app.get("/v1/models", dependencies=[Depends(get_api_key)])
@@ -317,6 +352,40 @@ def admin_page(_: Request) -> HTMLResponse:
 
     html = index_path.read_text(encoding="utf-8")
     return HTMLResponse(content=html)
+
+
+@app.get("/admin/api/ota/status", response_model=DashboardOTAStatusResponse, include_in_schema=False)
+def admin_ota_status(_: str = Depends(get_admin_session)) -> DashboardOTAStatusResponse:
+    status = _serialize_ota_status()
+    return DashboardOTAStatusResponse(status=status)
+
+
+@app.post("/admin/api/ota/check", response_model=DashboardOTAActionResponse, include_in_schema=False)
+def admin_ota_check(_: str = Depends(get_admin_session)) -> DashboardOTAActionResponse:
+    if _OTA_UPDATER is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="OTA updates are disabled")
+
+    try:
+        ota_status, message = _OTA_UPDATER.check_for_updates()
+    except (OTAUnavailableError, RuntimeError) as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
+
+    return DashboardOTAActionResponse(status=_serialize_ota_status(ota_status), message=message)
+
+
+@app.post("/admin/api/ota/apply", response_model=DashboardOTAActionResponse, include_in_schema=False)
+def admin_ota_apply(_: str = Depends(get_admin_session)) -> DashboardOTAActionResponse:
+    if _OTA_UPDATER is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="OTA updates are disabled")
+
+    try:
+        ota_status, message = _OTA_UPDATER.apply_update()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except OTAUnavailableError as exc:  # pragma: no cover - defensive guard
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
+
+    return DashboardOTAActionResponse(status=_serialize_ota_status(ota_status), message=message)
 
 
 @app.get("/metrics", include_in_schema=False)

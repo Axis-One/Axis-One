@@ -8,3 +8,4 @@ transformers==4.38.2
 torch==2.2.1
 itsdangerous==2.1.2
 prometheus-client==0.20.0
+packaging==23.2

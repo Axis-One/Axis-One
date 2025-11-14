@@ -131,3 +131,23 @@ class DashboardModelActionResponse(BaseModel):
 
 class DashboardLogResponse(BaseModel):
     log: str
+
+
+class DashboardOTAStatus(BaseModel):
+    enabled: bool
+    current_version: Optional[str]
+    available_version: Optional[str]
+    last_checked_at: Optional[str]
+    release_notes: Optional[str]
+    downloaded: bool = False
+    image: Optional[str]
+    status: str
+
+
+class DashboardOTAStatusResponse(BaseModel):
+    status: DashboardOTAStatus
+
+
+class DashboardOTAActionResponse(BaseModel):
+    status: DashboardOTAStatus
+    message: str
