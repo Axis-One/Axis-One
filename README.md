@@ -11,6 +11,7 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
 - Configurable model registry with per-model GGUF path, thread count, and token limit
 - Request logging to `app.log`
 - Embedded admin dashboard for listing models, loading/unloading runtimes, and tailing logs
+- Prometheus metrics exported via `/metrics`
 
 ## Getting Started
 
@@ -76,9 +77,12 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
    - Sign in with the credentials defined in `config.yaml`.
    - Use the dashboard to load or unload models and tail the latest application logs.
 
-## Health Check
+## Health & Metrics
 
-A simple readiness endpoint is available at `GET /health`.
+- `GET /health` returns a simple readiness payload.
+- `GET /metrics` exposes Prometheus-formatted metrics including request counts, latency
+  histograms, token totals, and model load state gauges. Scrape this endpoint with your
+  preferred Prometheus server to collect appliance telemetry.
 
 ## License
 

@@ -23,6 +23,13 @@ from .auth import (
 )
 from .config import Settings, load_settings
 from .embeddings import EmbeddingRuntime, ensure_iterable_text
+from .metrics import (
+    CONTENT_TYPE_LATEST,
+    export_metrics,
+    initialize_model_metrics,
+    record_chat_completion_metrics,
+    record_embedding_metrics,
+)
 from .registry import ModelRegistry
 from .runtime import RuntimeCache
 from .schemas import (
@@ -63,6 +70,7 @@ _RUNTIME_CACHE = RuntimeCache()
 _EMBEDDING_RUNTIME = EmbeddingRuntime(_SETTINGS.embedding)
 init_auth(_SETTINGS)
 _configure_logging()
+initialize_model_metrics(model.id for model in _REGISTRY.list_models())
 
 app = FastAPI(title="OpenAI Appliance", version="0.1.0")
 
@@ -141,8 +149,8 @@ async def chat_completions(
         )
 
         def event_publisher() -> Iterable[bytes]:
-            prompt_tokens = 0
-            completion_tokens = 0
+            prompt_tokens: int | None = None
+            completion_tokens: int | None = None
             try:
                 for chunk in llama_stream:
                     # ``chunk`` already aligns with OpenAI's streaming schema.
@@ -151,20 +159,20 @@ async def chat_completions(
                     chunk.setdefault("created", created_ts)
                     chunk.setdefault("object", "chat.completion.chunk")
 
-                    choices = chunk.get("choices", [])
-                    if choices:
-                        delta = choices[0].get("delta", {})
-                        if delta.get("role") == "assistant" and delta.get("content"):
-                            completion_tokens += 1
-
                     usage = chunk.get("usage")
                     if usage:
-                        prompt_tokens = usage.get("prompt_tokens", prompt_tokens)
-                        completion_tokens = usage.get("completion_tokens", completion_tokens)
+                        prompt_tokens = usage.get("prompt_tokens")
+                        completion_tokens = usage.get("completion_tokens")
 
                     yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
             finally:
                 elapsed = time.perf_counter() - start_time
+                record_chat_completion_metrics(
+                    model_id,
+                    duration_seconds=elapsed,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                )
                 logger.info(
                     "chat request completed (stream). model=%s prompt_tokens=%s completion_tokens=%s elapsed=%.2fs",
                     model_id,
@@ -194,6 +202,12 @@ async def chat_completions(
     )
 
     elapsed = time.perf_counter() - start_time
+    record_chat_completion_metrics(
+        model_id,
+        duration_seconds=elapsed,
+        prompt_tokens=response_payload.usage.prompt_tokens,
+        completion_tokens=response_payload.usage.completion_tokens,
+    )
     logger.info(
         "chat request completed. model=%s prompt_tokens=%s completion_tokens=%s elapsed=%.2fs",
         model_id,
@@ -217,6 +231,7 @@ async def create_embeddings(request: EmbeddingRequest, _: str = Depends(get_api_
     except TypeError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    start_time = time.perf_counter()
     embeddings, total_tokens = _EMBEDDING_RUNTIME.embed(inputs)
 
     data = [
@@ -226,6 +241,13 @@ async def create_embeddings(request: EmbeddingRequest, _: str = Depends(get_api_
     usage = EmbeddingUsage(prompt_tokens=total_tokens, total_tokens=total_tokens)
 
     response = EmbeddingResponse(model=_EMBEDDING_RUNTIME.model_id, data=data, usage=usage)
+    elapsed = time.perf_counter() - start_time
+    record_embedding_metrics(
+        _EMBEDDING_RUNTIME.model_id,
+        duration_seconds=elapsed,
+        input_count=len(data),
+        total_tokens=total_tokens,
+    )
     return JSONResponse(content=response.dict())
 
 
@@ -295,6 +317,11 @@ def admin_page(_: Request) -> HTMLResponse:
 
     html = index_path.read_text(encoding="utf-8")
     return HTMLResponse(content=html)
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics_endpoint() -> Response:
+    return Response(content=export_metrics(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/health", include_in_schema=False)

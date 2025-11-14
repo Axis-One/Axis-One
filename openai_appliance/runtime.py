@@ -13,6 +13,7 @@ except ImportError as exc:  # pragma: no cover - import-time guard
     ) from exc
 
 from .config import ModelConfig
+from .metrics import set_model_loaded
 
 
 _ALLOWED_COMPLETION_PARAMS = {"max_tokens", "temperature", "top_p", "top_k", "repeat_penalty"}
@@ -118,6 +119,7 @@ class RuntimeCache:
             if runtime is None or runtime.is_closed:
                 runtime = LlamaRuntime(config)
                 self._runtimes[config.id] = runtime
+                set_model_loaded(config.id, True)
             return runtime
 
     def unload(self, model_id: str) -> None:
@@ -126,6 +128,7 @@ class RuntimeCache:
 
         if runtime is not None:
             runtime.close()
+            set_model_loaded(model_id, False)
 
     def loaded_model_ids(self) -> List[str]:
         with self._lock:
