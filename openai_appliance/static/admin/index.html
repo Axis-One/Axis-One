@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenAI Appliance Dashboard</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/modern-normalize/2.0.0/modern-normalize.min.css"
+      integrity="sha512-qtx5UXuE5RxZfmv9zmGmYIZHuZOKhHvJ3C0cFLbFhF38sZ4N2VNivgEO36PvclEt/7TQ2HSF0uHQzbiZK0O5xg=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <style>
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background-color: #f5f7fb;
+        color: #1f2933;
+        margin: 0;
+        padding: 0;
+      }
+      header {
+        background: #1a56db;
+        color: white;
+        padding: 1.5rem 2rem;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      main {
+        padding: 2rem;
+        max-width: 960px;
+        margin: 0 auto;
+      }
+      .card {
+        background: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+      }
+      .card h2 {
+        margin-top: 0;
+      }
+      button {
+        background: #1a56db;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        padding: 0.5rem 1rem;
+        cursor: pointer;
+        font-size: 0.9rem;
+      }
+      button.secondary {
+        background: #d1d5db;
+        color: #111827;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.75rem;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      th {
+        background: #f3f4f6;
+      }
+      .status-pill {
+        display: inline-block;
+        padding: 0.25rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+      }
+      .status-loaded {
+        background: rgba(22, 163, 74, 0.15);
+        color: #166534;
+      }
+      .status-unloaded {
+        background: rgba(220, 38, 38, 0.15);
+        color: #991b1b;
+      }
+      textarea {
+        width: 100%;
+        min-height: 200px;
+        border-radius: 8px;
+        border: 1px solid #d1d5db;
+        padding: 1rem;
+        font-family: "Fira Code", "SFMono-Regular", ui-monospace, monospace;
+        font-size: 0.85rem;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+      form {
+        display: grid;
+        gap: 0.75rem;
+      }
+      input[type="text"],
+      input[type="password"] {
+        border-radius: 6px;
+        border: 1px solid #d1d5db;
+        padding: 0.5rem 0.75rem;
+        font-size: 1rem;
+      }
+      .error {
+        color: #dc2626;
+        margin-top: 0.5rem;
+      }
+      .info {
+        margin-top: 0.75rem;
+        background: #e0f2fe;
+        color: #075985;
+        padding: 0.75rem;
+        border-radius: 8px;
+      }
+      .muted {
+        color: #6b7280;
+        font-size: 0.85rem;
+      }
+      .release-notes {
+        background: #f9fafb;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+        padding: 0.75rem;
+        white-space: pre-wrap;
+        margin-top: 0.75rem;
+      }
+      details summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>OpenAI Appliance</h1>
+      <p>Local inference appliance dashboard</p>
+    </header>
+    <main>
+      <div id="root"></div>
+    </main>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+    <script type="text/babel" src="/admin/static/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+default_model: local-llama
+models:
+  - id: local-llama
+    path: /models/llama-7b.q4_0.gguf
+    num_threads: 6
+    max_tokens: 256
+embedding:
+  id: local-embedding
+  model_name: sentence-transformers/all-MiniLM-L6-v2
+  device: cpu
+admin:
+  username: admin
+  password: change-me
+ota:
+  enabled: false
+  current_version: 0.1.0
+  manifest_url: https://updates.example.com/appliance/manifest.json
+  download_dir: /data/updates
+  # signature_secret can be stored here or injected via OPENAI_APPLIANCE_OTA_SECRET
+  signature_secret: change-me
+  # apply_command is optional; configure once your deployment workflow is defined
+  # apply_command:
+  #   - /usr/bin/docker
+  #   - compose
+  #   - up
+  #   - --detach
+  # rollback_command:
+  #   - /usr/bin/docker
+  #   - compose
+  #   - down
