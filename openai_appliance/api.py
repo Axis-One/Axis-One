@@ -1,0 +1,212 @@
+"""FastAPI application implementing the minimal OpenAI-compatible endpoints."""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+import uuid
+from datetime import datetime
+from typing import Any, Dict, Iterable
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+
+from .auth import get_api_key, init_auth
+from .config import Settings, load_settings
+from .embeddings import EmbeddingRuntime, ensure_iterable_text
+from .registry import ModelRegistry
+from .runtime import RuntimeCache
+from .schemas import (
+    ChatCompletionRequest,
+    ChatCompletionResponse,
+    EmbeddingData,
+    EmbeddingRequest,
+    EmbeddingResponse,
+    EmbeddingUsage,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def _configure_logging() -> None:
+    log_level = logging.INFO
+    logging.basicConfig(level=log_level, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    file_handler = logging.FileHandler("app.log")
+    file_handler.setLevel(log_level)
+    file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    root_logger = logging.getLogger()
+    if not any(
+        isinstance(handler, logging.FileHandler) and getattr(handler, "baseFilename", None) == file_handler.baseFilename
+        for handler in root_logger.handlers
+    ):
+        root_logger.addHandler(file_handler)
+
+
+_SETTINGS: Settings = load_settings()
+_REGISTRY = ModelRegistry(_SETTINGS.models, _SETTINGS.default_model_id)
+_RUNTIME_CACHE = RuntimeCache()
+_EMBEDDING_RUNTIME = EmbeddingRuntime(_SETTINGS.embedding)
+init_auth(_SETTINGS)
+_configure_logging()
+
+app = FastAPI(title="OpenAI Appliance", version="0.1.0")
+
+
+@app.get("/v1/models", dependencies=[Depends(get_api_key)])
+def list_models() -> Dict[str, Any]:
+    """Return all configured models."""
+
+    models = _REGISTRY.list_models()
+    return {
+        "data": [
+            {
+                "id": model.id,
+                "object": "model",
+                "owned_by": "local",
+            }
+            for model in models
+        ],
+        "object": "list",
+    }
+
+
+@app.post("/v1/chat/completions")
+async def chat_completions(
+    request: ChatCompletionRequest,
+    _: str = Depends(get_api_key),
+) -> Response:
+    """Handle chat completion requests using the llama runtime."""
+
+    try:
+        model_config = _REGISTRY.get_model(request.model)
+    except KeyError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Model not found")
+
+    runtime = _RUNTIME_CACHE.get_or_create(model_config)
+    model_id = model_config.id
+
+    created_ts = int(datetime.utcnow().timestamp())
+    request_id = f"chatcmpl-{uuid.uuid4().hex}"
+
+    llama_params = {
+        "max_tokens": request.max_tokens,
+        "temperature": request.temperature,
+        "top_p": request.top_p,
+    }
+
+    start_time = time.perf_counter()
+
+    if request.stream:
+        llama_stream = runtime.generate_chat_completion(
+            [message.dict() for message in request.messages],
+            params=llama_params,
+            stream=True,
+        )
+
+        def event_publisher() -> Iterable[bytes]:
+            prompt_tokens = 0
+            completion_tokens = 0
+            try:
+                for chunk in llama_stream:
+                    # ``chunk`` already aligns with OpenAI's streaming schema.
+                    chunk.setdefault("model", model_id)
+                    chunk.setdefault("id", request_id)
+                    chunk.setdefault("created", created_ts)
+                    chunk.setdefault("object", "chat.completion.chunk")
+
+                    choices = chunk.get("choices", [])
+                    if choices:
+                        delta = choices[0].get("delta", {})
+                        if delta.get("role") == "assistant" and delta.get("content"):
+                            completion_tokens += 1
+
+                    usage = chunk.get("usage")
+                    if usage:
+                        prompt_tokens = usage.get("prompt_tokens", prompt_tokens)
+                        completion_tokens = usage.get("completion_tokens", completion_tokens)
+
+                    yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
+            finally:
+                elapsed = time.perf_counter() - start_time
+                logger.info(
+                    "chat request completed (stream). model=%s prompt_tokens=%s completion_tokens=%s elapsed=%.2fs",
+                    model_id,
+                    prompt_tokens,
+                    completion_tokens,
+                    elapsed,
+                )
+
+            yield b"data: [DONE]\n\n"
+
+        return StreamingResponse(event_publisher(), media_type="text/event-stream")
+
+    result = runtime.generate_chat_completion(
+        [message.dict() for message in request.messages],
+        params=llama_params,
+        stream=False,
+    )
+
+    if not isinstance(result, dict):
+        raise RuntimeError("Unexpected runtime response for non-streaming request.")
+
+    response_payload = ChatCompletionResponse.from_llama(
+        result,
+        model_id=model_id,
+        request_id=request_id,
+        created=created_ts,
+    )
+
+    elapsed = time.perf_counter() - start_time
+    logger.info(
+        "chat request completed. model=%s prompt_tokens=%s completion_tokens=%s elapsed=%.2fs",
+        model_id,
+        response_payload.usage.prompt_tokens,
+        response_payload.usage.completion_tokens,
+        elapsed,
+    )
+
+    return JSONResponse(content=response_payload.dict())
+
+
+@app.post("/v1/embeddings")
+async def create_embeddings(request: EmbeddingRequest, _: str = Depends(get_api_key)) -> Response:
+    """Generate embeddings for the provided input text."""
+
+    if request.model != _EMBEDDING_RUNTIME.model_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Model not found")
+
+    try:
+        inputs = ensure_iterable_text(request.input)
+    except TypeError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    embeddings, total_tokens = _EMBEDDING_RUNTIME.embed(inputs)
+
+    data = [
+        EmbeddingData(index=index, embedding=vector)
+        for index, vector in enumerate(embeddings)
+    ]
+    usage = EmbeddingUsage(prompt_tokens=total_tokens, total_tokens=total_tokens)
+
+    response = EmbeddingResponse(model=_EMBEDDING_RUNTIME.model_id, data=data, usage=usage)
+    return JSONResponse(content=response.dict())
+
+
+@app.get("/health", include_in_schema=False)
+def health() -> Dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(_: Request, exc: Exception) -> Response:
+    logger.exception("Unhandled error", exc_info=exc)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"error": "Internal server error"},
+    )
+
+
+@app.get("/", include_in_schema=False)
+def root() -> PlainTextResponse:
+    return PlainTextResponse("OpenAI appliance is running.")

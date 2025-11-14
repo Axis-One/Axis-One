@@ -1,0 +1,10 @@
+default_model: local-llama
+models:
+  - id: local-llama
+    path: /models/llama-7b.q4_0.gguf
+    num_threads: 6
+    max_tokens: 256
+embedding:
+  id: local-embedding
+  model_name: sentence-transformers/all-MiniLM-L6-v2
+  device: cpu
