@@ -126,3 +126,7 @@ class RuntimeCache:
 
         if runtime is not None:
             runtime.close()
+
+    def loaded_model_ids(self) -> List[str]:
+        with self._lock:
+            return [model_id for model_id, runtime in self._runtimes.items() if runtime and not runtime.is_closed]

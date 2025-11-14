@@ -49,6 +49,22 @@ class EmbeddingConfig(BaseModel):
     )
 
 
+class AdminConfig(BaseModel):
+    """Configuration for the embedded admin dashboard."""
+
+    username: str = Field(default="admin", description="Username required for dashboard login.")
+    password: str = Field(description="Password required for dashboard login.")
+    token_secret: str | None = Field(
+        default=None,
+        description="Secret key used to sign admin session tokens. Defaults to the API key when omitted.",
+    )
+    session_timeout_seconds: int = Field(
+        default=86_400,
+        ge=300,
+        description="Number of seconds before an admin session token expires.",
+    )
+
+
 class Settings(BaseModel):
     """Application configuration settings."""
 
@@ -59,6 +75,7 @@ class Settings(BaseModel):
         default_factory=EmbeddingConfig,
         description="Configuration for the embeddings endpoint runtime.",
     )
+    admin: AdminConfig = Field(description="Configuration for the embedded admin dashboard.")
 
     @validator("models")
     def _ensure_models(cls, value: list[ModelConfig]) -> list[ModelConfig]:
@@ -142,12 +159,20 @@ def load_settings(config_path: Path | None = None) -> Settings:
 
     embedding_config = config_data.get("embedding") or {}
 
+    admin_config = config_data.get("admin") or {}
+    if "password" not in admin_config:
+        env_password = os.getenv("OPENAI_APPLIANCE_ADMIN_PASSWORD")
+        if env_password:
+            admin_config.setdefault("password", env_password)
+    if "username" not in admin_config:
+        admin_config.setdefault("username", "admin")
     try:
         settings = Settings(
             api_key=api_key,
             models=models,
             default_model_id=default_model_id,
             embedding=EmbeddingConfig(**embedding_config),
+            admin=AdminConfig(**admin_config),
         )
     except ValidationError as exc:
         raise ValueError(f"Invalid configuration: {exc}") from exc

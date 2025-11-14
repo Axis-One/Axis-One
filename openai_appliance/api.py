@@ -7,12 +7,20 @@ import logging
 import time
 import uuid
 from datetime import datetime
-from typing import Any, Dict, Iterable
+from pathlib import Path
+from typing import Any, Dict, Iterable, List
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
-from .auth import get_api_key, init_auth
+from .auth import (
+    authenticate_admin,
+    create_admin_token,
+    get_admin_session,
+    get_api_key,
+    init_auth,
+)
 from .config import Settings, load_settings
 from .embeddings import EmbeddingRuntime, ensure_iterable_text
 from .registry import ModelRegistry
@@ -20,6 +28,12 @@ from .runtime import RuntimeCache
 from .schemas import (
     ChatCompletionRequest,
     ChatCompletionResponse,
+    DashboardLogResponse,
+    DashboardLoginRequest,
+    DashboardLoginResponse,
+    DashboardModelActionResponse,
+    DashboardModelInfo,
+    DashboardModelsResponse,
     EmbeddingData,
     EmbeddingRequest,
     EmbeddingResponse,
@@ -51,6 +65,28 @@ init_auth(_SETTINGS)
 _configure_logging()
 
 app = FastAPI(title="OpenAI Appliance", version="0.1.0")
+
+_STATIC_ROOT = Path(__file__).resolve().parent / "static"
+_ADMIN_STATIC_DIR = _STATIC_ROOT / "admin"
+if _ADMIN_STATIC_DIR.exists():
+    app.mount("/admin/static", StaticFiles(directory=_ADMIN_STATIC_DIR), name="admin-static")
+
+
+def _serialize_model_info() -> List[DashboardModelInfo]:
+    loaded_models = _RUNTIME_CACHE.loaded_model_ids()
+    items: List[DashboardModelInfo] = []
+    for model in _REGISTRY.list_models():
+        items.append(
+            DashboardModelInfo(
+                id=model.id,
+                path=str(model.path),
+                is_default=model.id == _REGISTRY.default_model_id,
+                is_loaded=model.id in loaded_models,
+                num_threads=model.num_threads,
+                max_tokens=model.max_tokens,
+            )
+        )
+    return items
 
 
 @app.get("/v1/models", dependencies=[Depends(get_api_key)])
@@ -191,6 +227,74 @@ async def create_embeddings(request: EmbeddingRequest, _: str = Depends(get_api_
 
     response = EmbeddingResponse(model=_EMBEDDING_RUNTIME.model_id, data=data, usage=usage)
     return JSONResponse(content=response.dict())
+
+
+@app.post("/admin/api/login", response_model=DashboardLoginResponse, include_in_schema=False)
+def admin_login(payload: DashboardLoginRequest) -> DashboardLoginResponse:
+    if not authenticate_admin(payload.username, payload.password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+
+    token = create_admin_token(payload.username)
+    return DashboardLoginResponse(username=payload.username, token=token)
+
+
+@app.get("/admin/api/models", response_model=DashboardModelsResponse, include_in_schema=False)
+def admin_list_models(_: str = Depends(get_admin_session)) -> DashboardModelsResponse:
+    models = _serialize_model_info()
+    return DashboardModelsResponse(models=models)
+
+
+@app.post(
+    "/admin/api/models/{model_id}/load",
+    response_model=DashboardModelActionResponse,
+    include_in_schema=False,
+)
+def admin_load_model(model_id: str, _: str = Depends(get_admin_session)) -> DashboardModelActionResponse:
+    try:
+        model_config = _REGISTRY.get_model(model_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    _RUNTIME_CACHE.get_or_create(model_config)
+    models = _serialize_model_info()
+    return DashboardModelActionResponse(action="load", models=models)
+
+
+@app.post(
+    "/admin/api/models/{model_id}/unload",
+    response_model=DashboardModelActionResponse,
+    include_in_schema=False,
+)
+def admin_unload_model(model_id: str, _: str = Depends(get_admin_session)) -> DashboardModelActionResponse:
+    _RUNTIME_CACHE.unload(model_id)
+    models = _serialize_model_info()
+    return DashboardModelActionResponse(action="unload", models=models)
+
+
+@app.get("/admin/api/logs", response_model=DashboardLogResponse, include_in_schema=False)
+def admin_logs(_: str = Depends(get_admin_session)) -> DashboardLogResponse:
+    log_path = Path("app.log")
+    if not log_path.exists():
+        return DashboardLogResponse(log="")
+
+    try:
+        with log_path.open("r", encoding="utf-8") as log_file:
+            lines = log_file.readlines()
+    except OSError as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
+
+    tail = "".join(lines[-200:])
+    return DashboardLogResponse(log=tail)
+
+
+@app.get("/admin", response_class=HTMLResponse, include_in_schema=False)
+def admin_page(_: Request) -> HTMLResponse:
+    index_path = _ADMIN_STATIC_DIR / "index.html"
+    if not index_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Admin interface unavailable")
+
+    html = index_path.read_text(encoding="utf-8")
+    return HTMLResponse(content=html)
 
 
 @app.get("/health", include_in_schema=False)

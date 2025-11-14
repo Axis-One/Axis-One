@@ -10,6 +10,7 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
 - Authentication via a static API key supplied through environment variables
 - Configurable model registry with per-model GGUF path, thread count, and token limit
 - Request logging to `app.log`
+- Embedded admin dashboard for listing models, loading/unloading runtimes, and tailing logs
 
 ## Getting Started
 
@@ -24,7 +25,7 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
 2. **Provide configuration**
 
    - Copy `.env.example` to `.env` and set `OPENAI_APPLIANCE_API_KEY` to your desired key.
-- Update `config.yaml` with the GGUF model entries you want to expose and configure the embedding model.
+   - Update `config.yaml` with the GGUF model entries you want to expose, configure the embedding model, and set the admin dashboard credentials. You can also set `OPENAI_APPLIANCE_ADMIN_PASSWORD` in your `.env` file to avoid storing the password in plain text.
 
      ```yaml
      default_model: local-llama
@@ -37,6 +38,9 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
        id: local-embedding
        model_name: sentence-transformers/all-MiniLM-L6-v2
        device: cpu
+     admin:
+       username: admin
+       password: change-me
      ```
 
 3. **Run the server**
@@ -65,6 +69,12 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
    )
    print(embedding_response["data"][0]["embedding"][:8])
    ```
+
+5. **Access the admin dashboard**
+
+   - Navigate to `http://localhost:8000/admin` in your browser.
+   - Sign in with the credentials defined in `config.yaml`.
+   - Use the dashboard to load or unload models and tail the latest application logs.
 
 ## Health Check
 

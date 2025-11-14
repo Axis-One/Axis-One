@@ -99,3 +99,35 @@ class EmbeddingResponse(BaseModel):
     data: List[EmbeddingData]
     model: str
     usage: EmbeddingUsage
+
+
+class DashboardLoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class DashboardLoginResponse(BaseModel):
+    username: str
+    token: str
+
+
+class DashboardModelInfo(BaseModel):
+    id: str
+    path: str
+    is_default: bool
+    is_loaded: bool
+    num_threads: int
+    max_tokens: int
+
+
+class DashboardModelsResponse(BaseModel):
+    models: List[DashboardModelInfo]
+
+
+class DashboardModelActionResponse(BaseModel):
+    action: Literal["load", "unload"]
+    models: List[DashboardModelInfo]
+
+
+class DashboardLogResponse(BaseModel):
+    log: str
