@@ -26,7 +26,7 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
 
 2. **Provide configuration**
 
-   - Copy `.env.example` to `.env` and set both `OPENAI_APPLIANCE_API_KEY` (API access) and `OPENAI_APPLIANCE_ADMIN_PASSWORD` (dashboard login). The admin password is only accepted via environment variables to avoid committing secrets.
+   - Copy `.env.example` to `.env` and set both `AXIS_ONE_API_KEY` (API access) and `AXIS_ONE_ADMIN_PASSWORD` (dashboard login). The admin password is only accepted via environment variables to avoid committing secrets.
    - Update `config.yaml` with the GGUF model entries you want to expose and configure the embedding model and admin username:
 
 ```yaml
@@ -64,7 +64,7 @@ ota:
 3. **Run the server**
 
    ```bash
-   uvicorn openai_appliance.api:app --host 0.0.0.0 --port 8000
+   uvicorn axis_one.api:app --host 0.0.0.0 --port 8000
    ```
 
 4. **Test with the OpenAI Python client**
@@ -91,7 +91,7 @@ ota:
 5. **Access the admin dashboard**
 
    - Navigate to `http://localhost:8000/admin` in your browser.
-   - Sign in with the admin username from `config.yaml` and the password supplied via `OPENAI_APPLIANCE_ADMIN_PASSWORD`.
+  - Sign in with the admin username from `config.yaml` and the password supplied via `AXIS_ONE_ADMIN_PASSWORD`.
    - Use the dashboard to load or unload models, initiate OTA checks, apply downloaded
      updates, and tail the latest application logs.
 
@@ -120,7 +120,7 @@ The update server must publish a JSON document similar to the following:
 The `signature` field must be computed by sorting the manifest keys (excluding the
 `signature` itself), serializing them to JSON, and generating an HMAC-SHA256 digest
 using the shared secret configured via `ota.signature_secret` or the
-`OPENAI_APPLIANCE_OTA_SECRET` environment variable.
+`AXIS_ONE_OTA_SECRET` environment variable.
 
 ### Applying updates
 

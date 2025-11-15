@@ -9,8 +9,8 @@ from typing import Any, Iterable, List
 
 
 # Ensure the application sees deterministic credentials during tests.
-os.environ.setdefault("OPENAI_APPLIANCE_API_KEY", "test-api-key")
-os.environ.setdefault("OPENAI_APPLIANCE_ADMIN_PASSWORD", "test-admin-password")
+os.environ.setdefault("AXIS_ONE_API_KEY", "test-api-key")
+os.environ.setdefault("AXIS_ONE_ADMIN_PASSWORD", "test-admin-password")
 
 
 # Provide a lightweight llama.cpp stub so importing runtime modules does not require
@@ -33,8 +33,8 @@ if "llama_cpp" not in sys.modules:
 
 
 # Stub out the embeddings module to avoid importing torch/transformers during tests.
-if "openai_appliance.embeddings" not in sys.modules:
-    embeddings_stub = types.ModuleType("openai_appliance.embeddings")
+if "axis_one.embeddings" not in sys.modules:
+    embeddings_stub = types.ModuleType("axis_one.embeddings")
 
     class _StubEmbeddingRuntime:
         def __init__(self, config: Any) -> None:
@@ -55,7 +55,7 @@ if "openai_appliance.embeddings" not in sys.modules:
 
     embeddings_stub.EmbeddingRuntime = _StubEmbeddingRuntime  # type: ignore[attr-defined]
     embeddings_stub.ensure_iterable_text = _ensure_iterable_text  # type: ignore[attr-defined]
-    sys.modules["openai_appliance.embeddings"] = embeddings_stub
+    sys.modules["axis_one.embeddings"] = embeddings_stub
 
 
 import importlib
@@ -68,6 +68,6 @@ import pytest
 def api_module(monkeypatch: pytest.MonkeyPatch):
     """Reload the API module with the stubbed dependencies."""
 
-    import openai_appliance.api as api
+    import axis_one.api as api
 
     return importlib.reload(api)

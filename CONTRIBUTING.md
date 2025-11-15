@@ -12,7 +12,7 @@ Thanks for spending time improving the appliance! Please review the guidelines b
 
 ## Coding Standards
 
-- Follow PEP 8 with 4-space indentation and descriptive type hints matching existing modules under `openai_appliance/`.
+- Follow PEP 8 with 4-space indentation and descriptive type hints matching existing modules under `axis_one/`.
 - Favor explicit imports, snake_case identifiers, and keep module-level constants uppercase (`_SETTINGS`, `_REGISTRY`).
 - Keep configuration samples in YAML with two-space indentation.
 - Update `requirements.txt` in alphabetical order when dependencies change.
@@ -27,8 +27,8 @@ Thanks for spending time improving the appliance! Please review the guidelines b
 
 - Create a virtual environment: `python -m venv .venv && source .venv/bin/activate`.
 - Install dependencies: `pip install -r requirements.txt`.
-- Run the FastAPI server locally with `uvicorn openai_appliance.api:app --reload --host 0.0.0.0 --port 8000` when developing new endpoints.
-- Execute the suite with the appropriate environment variables (example: `OPENAI_APPLIANCE_API_KEY=dev-key pytest`).
+- Run the FastAPI server locally with `uvicorn axis_one.api:app --reload --host 0.0.0.0 --port 8000` when developing new endpoints.
+- Execute the suite with the appropriate environment variables (example: `AXIS_ONE_API_KEY=dev-key pytest`).
 - Add or update tests under `tests/` to cover FastAPI endpoints (via `TestClient`), registry flows, OTA manifest validation, and authentication branches. Gate non-deterministic or hardware-dependent logic behind feature flags.
 
 ## Contacting Maintainers

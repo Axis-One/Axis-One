@@ -11,8 +11,8 @@ from typing import Dict, Tuple
 
 import pytest
 
-from openai_appliance.config import OTAConfig
-from openai_appliance.ota import OTAUpdater
+from axis_one.config import OTAConfig
+from axis_one.ota import OTAUpdater
 
 
 def _signed_manifest(secret: str, **fields: str) -> Dict[str, str]:

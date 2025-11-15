@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from openai_appliance.config import ModelConfig
-from openai_appliance.registry import ModelRegistry
+from axis_one.config import ModelConfig
+from axis_one.registry import ModelRegistry
 
 
 def _model(model_id: str) -> ModelConfig:

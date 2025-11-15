@@ -16,7 +16,7 @@ ota:
   current_version: 0.1.0
   manifest_url: https://updates.example.com/appliance/manifest.json
   download_dir: /data/updates
-  # signature_secret can be stored here or injected via OPENAI_APPLIANCE_OTA_SECRET
+  # signature_secret can be stored here or injected via AXIS_ONE_OTA_SECRET
   signature_secret: change-me
   # apply_command is optional; configure once your deployment workflow is defined
   # apply_command:

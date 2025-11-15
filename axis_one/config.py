@@ -58,7 +58,7 @@ class AdminConfig(BaseModel):
     """Configuration for the embedded admin dashboard."""
 
     username: str = Field(default="admin", description="Username required for dashboard login.")
-    password: str = Field(description="Password required for dashboard login (from OPENAI_APPLIANCE_ADMIN_PASSWORD).")
+    password: str = Field(description="Password required for dashboard login (from AXIS_ONE_ADMIN_PASSWORD).")
     token_secret: str | None = Field(
         default=None,
         description="Secret key used to sign admin session tokens. Defaults to the API key when omitted.",
@@ -184,10 +184,10 @@ def load_settings(config_path: Path | None = None) -> Settings:
     config_path = config_path or DEFAULT_CONFIG_PATH
     config_data = _load_yaml_config(config_path)
 
-    api_key = os.getenv("OPENAI_APPLIANCE_API_KEY")
+    api_key = os.getenv("AXIS_ONE_API_KEY")
     if not api_key:
         raise RuntimeError(
-            "OPENAI_APPLIANCE_API_KEY environment variable is required for authentication."
+            "AXIS_ONE_API_KEY environment variable is required for authentication."
         )
 
     models_raw = config_data.get("models")
@@ -221,14 +221,14 @@ def load_settings(config_path: Path | None = None) -> Settings:
 
     if "password" in admin_config_raw:
         raise ValueError(
-            "Admin password must be supplied via the OPENAI_APPLIANCE_ADMIN_PASSWORD environment variable."
+            "Admin password must be supplied via the AXIS_ONE_ADMIN_PASSWORD environment variable."
         )
 
     admin_config = dict(admin_config_raw)
-    env_password = os.getenv("OPENAI_APPLIANCE_ADMIN_PASSWORD")
+    env_password = os.getenv("AXIS_ONE_ADMIN_PASSWORD")
     if not env_password:
         raise RuntimeError(
-            "OPENAI_APPLIANCE_ADMIN_PASSWORD environment variable is required for admin authentication."
+            "AXIS_ONE_ADMIN_PASSWORD environment variable is required for admin authentication."
         )
     admin_config["password"] = env_password
     if "username" not in admin_config:
@@ -241,7 +241,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
             raise ValueError("`ota` configuration must be a mapping when provided.")
         ota_config = dict(ota_config_raw)
         if "signature_secret" not in ota_config:
-            env_secret = os.getenv("OPENAI_APPLIANCE_OTA_SECRET")
+            env_secret = os.getenv("AXIS_ONE_OTA_SECRET")
             if env_secret:
                 ota_config.setdefault("signature_secret", env_secret)
     else:
