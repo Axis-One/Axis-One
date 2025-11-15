@@ -58,7 +58,7 @@ class AdminConfig(BaseModel):
     """Configuration for the embedded admin dashboard."""
 
     username: str = Field(default="admin", description="Username required for dashboard login.")
-    password: str = Field(description="Password required for dashboard login.")
+    password: str = Field(description="Password required for dashboard login (from OPENAI_APPLIANCE_ADMIN_PASSWORD).")
     token_secret: str | None = Field(
         default=None,
         description="Secret key used to sign admin session tokens. Defaults to the API key when omitted.",
@@ -215,13 +215,24 @@ def load_settings(config_path: Path | None = None) -> Settings:
 
     embedding_config = config_data.get("embedding") or {}
 
-    admin_config = config_data.get("admin") or {}
-    if "password" not in admin_config:
-        env_password = os.getenv("OPENAI_APPLIANCE_ADMIN_PASSWORD")
-        if env_password:
-            admin_config.setdefault("password", env_password)
+    admin_config_raw = config_data.get("admin") or {}
+    if not isinstance(admin_config_raw, dict):
+        raise ValueError("`admin` configuration must be a mapping when provided.")
+
+    if "password" in admin_config_raw:
+        raise ValueError(
+            "Admin password must be supplied via the OPENAI_APPLIANCE_ADMIN_PASSWORD environment variable."
+        )
+
+    admin_config = dict(admin_config_raw)
+    env_password = os.getenv("OPENAI_APPLIANCE_ADMIN_PASSWORD")
+    if not env_password:
+        raise RuntimeError(
+            "OPENAI_APPLIANCE_ADMIN_PASSWORD environment variable is required for admin authentication."
+        )
+    admin_config["password"] = env_password
     if "username" not in admin_config:
-        admin_config.setdefault("username", "admin")
+        admin_config["username"] = "admin"
 
     ota_config_raw = config_data.get("ota")
     ota_config: Dict[str, Any] | None

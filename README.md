@@ -26,8 +26,8 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
 
 2. **Provide configuration**
 
-   - Copy `.env.example` to `.env` and set `OPENAI_APPLIANCE_API_KEY` to your desired key.
-   - Update `config.yaml` with the GGUF model entries you want to expose, configure the embedding model, and set the admin dashboard credentials. You can also set `OPENAI_APPLIANCE_ADMIN_PASSWORD` in your `.env` file to avoid storing the password in plain text.
+   - Copy `.env.example` to `.env` and set both `OPENAI_APPLIANCE_API_KEY` (API access) and `OPENAI_APPLIANCE_ADMIN_PASSWORD` (dashboard login). The admin password is only accepted via environment variables to avoid committing secrets.
+   - Update `config.yaml` with the GGUF model entries you want to expose and configure the embedding model and admin username.
 
      ```yaml
      default_model: local-llama
@@ -42,7 +42,6 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
        device: cpu
     admin:
       username: admin
-      password: change-me
     ota:
       enabled: true
       current_version: 0.1.0
@@ -92,7 +91,7 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
 5. **Access the admin dashboard**
 
    - Navigate to `http://localhost:8000/admin` in your browser.
-   - Sign in with the credentials defined in `config.yaml`.
+   - Sign in with the admin username from `config.yaml` and the password supplied via `OPENAI_APPLIANCE_ADMIN_PASSWORD`.
    - Use the dashboard to load or unload models, initiate OTA checks, apply downloaded
      updates, and tail the latest application logs.
 

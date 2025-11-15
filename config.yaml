@@ -11,7 +11,6 @@ embedding:
   device: cpu
 admin:
   username: admin
-  password: change-me
 ota:
   enabled: false
   current_version: 0.1.0
