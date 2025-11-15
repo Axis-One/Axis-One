@@ -27,39 +27,39 @@ inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp)
 2. **Provide configuration**
 
    - Copy `.env.example` to `.env` and set both `OPENAI_APPLIANCE_API_KEY` (API access) and `OPENAI_APPLIANCE_ADMIN_PASSWORD` (dashboard login). The admin password is only accepted via environment variables to avoid committing secrets.
-   - Update `config.yaml` with the GGUF model entries you want to expose and configure the embedding model and admin username.
+   - Update `config.yaml` with the GGUF model entries you want to expose and configure the embedding model and admin username:
 
-     ```yaml
-     default_model: local-llama
-     models:
-       - id: local-llama
-         path: /models/llama-7b.q4_0.gguf
-         num_threads: 6
-         max_tokens: 256
-     embedding:
-       id: local-embedding
-       model_name: sentence-transformers/all-MiniLM-L6-v2
-       device: cpu
-    admin:
-      username: admin
-    ota:
-      enabled: true
-      current_version: 0.1.0
-      manifest_url: https://updates.example.com/appliance/manifest.json
-      download_dir: /data/updates
-      signature_secret: change-me
-      # apply_command and rollback_command are optional and allow you to orchestrate
-      # container replacements when an update is downloaded.
-      # apply_command:
-      #   - /usr/bin/docker
-      #   - compose
-      #   - up
-      #   - --detach
-      # rollback_command:
-      #   - /usr/bin/docker
-      #   - compose
-      #   - down
-     ```
+```yaml
+default_model: local-llama
+models:
+  - id: local-llama
+    path: /models/llama-7b.q4_0.gguf
+    num_threads: 6
+    max_tokens: 256
+embedding:
+  id: local-embedding
+  model_name: sentence-transformers/all-MiniLM-L6-v2
+  device: cpu
+admin:
+  username: admin
+ota:
+  enabled: true
+  current_version: 0.1.0
+  manifest_url: https://updates.example.com/appliance/manifest.json
+  download_dir: /data/updates
+  signature_secret: change-me
+  # apply_command and rollback_command are optional and allow you to orchestrate
+  # container replacements when an update is downloaded.
+  # apply_command:
+  #   - /usr/bin/docker
+  #   - compose
+  #   - up
+  #   - --detach
+  # rollback_command:
+  #   - /usr/bin/docker
+  #   - compose
+  #   - down
+```
 
 3. **Run the server**
 
