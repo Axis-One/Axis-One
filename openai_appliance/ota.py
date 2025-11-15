@@ -1,4 +1,4 @@
-"""OTA updater utilities for the OpenAI appliance."""
+"""OTA updater utilities for the Axis One."""
 
 from __future__ import annotations
 

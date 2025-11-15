@@ -90,7 +90,7 @@ init_auth(_SETTINGS)
 _configure_logging()
 initialize_model_metrics(model.id for model in _REGISTRY.list_models())
 
-app = FastAPI(title="OpenAI Appliance", version="0.1.0")
+app = FastAPI(title="Axis One", version="0.1.0")
 
 _STATIC_ROOT = Path(__file__).resolve().parent / "static"
 _ADMIN_STATIC_DIR = _STATIC_ROOT / "admin"
@@ -427,4 +427,4 @@ async def global_exception_handler(_: Request, exc: Exception) -> Response:
 
 @app.get("/", include_in_schema=False)
 def root() -> PlainTextResponse:
-    return PlainTextResponse("OpenAI appliance is running.")
+    return PlainTextResponse("Axis One is running.")

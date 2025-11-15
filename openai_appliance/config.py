@@ -1,4 +1,4 @@
-"""Configuration loading for the OpenAI appliance."""
+"""Configuration loading for the Axis One."""
 
 from __future__ import annotations
 

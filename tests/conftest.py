@@ -1,4 +1,4 @@
-"""pytest configuration and utilities for the OpenAI appliance tests."""
+"""pytest configuration and utilities for the Axis One tests."""
 
 from __future__ import annotations
 

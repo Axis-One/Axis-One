@@ -1,4 +1,4 @@
-"""OpenAI Appliance FastAPI application."""
+"""Axis One FastAPI application."""
 
 from .api import app
 

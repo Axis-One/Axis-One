@@ -1,4 +1,4 @@
-# OpenAI Appliance MVP
+# Axis One MVP
 
 This repository contains a minimal viable implementation of a local OpenAI-compatible
 inference server backed by [`llama.cpp`](https://github.com/ggerganov/llama.cpp).
@@ -109,8 +109,8 @@ The update server must publish a JSON document similar to the following:
 ```json
 {
   "version": "0.1.1",
-  "image": "registry.example.com/openai-appliance:0.1.1",
-  "artifact_url": "https://updates.example.com/appliance/openai-appliance-0.1.1.tar",
+  "image": "registry.example.com/axis-one:0.1.1",
+  "artifact_url": "https://updates.example.com/appliance/axis-one-0.1.1.tar",
   "sha256": "<hex-encoded checksum of the artifact>",
   "release_notes": "- bug fixes\n- performance improvements",
   "signature": "<base64 hmac-sha256 of the JSON payload above>"

@@ -1,6 +1,6 @@
 const { useEffect, useState } = React;
 
-const STORAGE_KEY = "openai-appliance-admin-token";
+const STORAGE_KEY = "axis-one-admin-token";
 
 async function apiRequest(path, options = {}, token) {
   const headers = options.headers ? { ...options.headers } : {};

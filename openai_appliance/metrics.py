@@ -1,4 +1,4 @@
-"""Prometheus metrics utilities for the OpenAI appliance."""
+"""Prometheus metrics utilities for the Axis One."""
 
 from __future__ import annotations
 

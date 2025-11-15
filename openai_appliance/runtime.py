@@ -9,7 +9,7 @@ try:
     from llama_cpp import Llama
 except ImportError as exc:  # pragma: no cover - import-time guard
     raise RuntimeError(
-        "llama-cpp-python is required to run the OpenAI appliance. Install it via pip install llama-cpp-python."
+        "llama-cpp-python is required to run Axis One. Install it via pip install llama-cpp-python."
     ) from exc
 
 from .config import ModelConfig
