@@ -35,7 +35,7 @@ class LlamaRuntime:
         self._llama = Llama(
             model_path=str(config.path),
             n_threads=config.num_threads,
-            n_ctx=4096,
+            n_ctx=config.context_window,
             verbose=False,
         )
         self._lock = threading.Lock()

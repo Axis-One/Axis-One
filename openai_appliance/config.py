@@ -18,6 +18,11 @@ class ModelConfig(BaseModel):
     path: Path = Field(description="Filesystem path to the GGUF model file.")
     num_threads: int = Field(default=6, ge=1, description="Number of CPU threads for inference.")
     max_tokens: int = Field(default=256, ge=1, description="Default token limit for responses.")
+    context_window: int = Field(
+        default=4096,
+        ge=512,
+        description="Number of context tokens allocated when loading the llama.cpp model.",
+    )
 
     @validator("path", pre=True)
     def _expand_path(cls, value: Any) -> Path:

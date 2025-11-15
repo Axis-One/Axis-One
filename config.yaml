@@ -4,6 +4,7 @@ models:
     path: /models/llama-7b.q4_0.gguf
     num_threads: 6
     max_tokens: 256
+    context_window: 4096
 embedding:
   id: local-embedding
   model_name: sentence-transformers/all-MiniLM-L6-v2

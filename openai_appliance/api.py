@@ -8,6 +8,7 @@ import logging
 import time
 import uuid
 from datetime import datetime
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, AsyncIterable, Dict, List
 
@@ -54,11 +55,18 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 
+_LOG_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
+_LOG_BACKUP_COUNT = 5
+
 
 def _configure_logging() -> None:
     log_level = logging.INFO
     logging.basicConfig(level=log_level, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-    file_handler = logging.FileHandler("app.log")
+    file_handler = RotatingFileHandler(
+        "app.log",
+        maxBytes=_LOG_MAX_BYTES,
+        backupCount=_LOG_BACKUP_COUNT,
+    )
     file_handler.setLevel(log_level)
     file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
     root_logger = logging.getLogger()
