@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List
+from typing import Any, AsyncIterable, Dict, List
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
@@ -162,7 +163,7 @@ async def chat_completions(
     except KeyError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Model not found")
 
-    runtime = _RUNTIME_CACHE.get_or_create(model_config)
+    runtime = await asyncio.to_thread(_RUNTIME_CACHE.get_or_create, model_config)
     model_id = model_config.id
 
     created_ts = int(datetime.utcnow().timestamp())
@@ -172,6 +173,8 @@ async def chat_completions(
         "max_tokens": request.max_tokens,
         "temperature": request.temperature,
         "top_p": request.top_p,
+        "presence_penalty": request.presence_penalty,
+        "frequency_penalty": request.frequency_penalty,
     }
 
     start_time = time.perf_counter()
@@ -182,12 +185,18 @@ async def chat_completions(
             params=llama_params,
             stream=True,
         )
+        llama_iterator = iter(llama_stream)
 
-        def event_publisher() -> Iterable[bytes]:
+        async def event_publisher() -> AsyncIterable[bytes]:
             prompt_tokens: int | None = None
             completion_tokens: int | None = None
             try:
-                for chunk in llama_stream:
+                while True:
+                    try:
+                        chunk = await asyncio.to_thread(next, llama_iterator)
+                    except StopIteration:
+                        break
+
                     # ``chunk`` already aligns with OpenAI's streaming schema.
                     chunk.setdefault("model", model_id)
                     chunk.setdefault("id", request_id)
@@ -220,10 +229,11 @@ async def chat_completions(
 
         return StreamingResponse(event_publisher(), media_type="text/event-stream")
 
-    result = runtime.generate_chat_completion(
+    result = await asyncio.to_thread(
+        runtime.generate_chat_completion,
         [message.dict() for message in request.messages],
-        params=llama_params,
-        stream=False,
+        llama_params,
+        False,
     )
 
     if not isinstance(result, dict):
@@ -267,7 +277,7 @@ async def create_embeddings(request: EmbeddingRequest, _: str = Depends(get_api_
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     start_time = time.perf_counter()
-    embeddings, total_tokens = _EMBEDDING_RUNTIME.embed(inputs)
+    embeddings, total_tokens = await asyncio.to_thread(_EMBEDDING_RUNTIME.embed, inputs)
 
     data = [
         EmbeddingData(index=index, embedding=vector)

@@ -16,7 +16,15 @@ from .config import ModelConfig
 from .metrics import set_model_loaded
 
 
-_ALLOWED_COMPLETION_PARAMS = {"max_tokens", "temperature", "top_p", "top_k", "repeat_penalty"}
+_ALLOWED_COMPLETION_PARAMS = {
+    "max_tokens",
+    "temperature",
+    "top_p",
+    "top_k",
+    "repeat_penalty",
+    "presence_penalty",
+    "frequency_penalty",
+}
 
 
 class LlamaRuntime:
