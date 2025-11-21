@@ -1,0 +1,25 @@
+{
+	"name": "axis-open-webui",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"sync": "svelte-kit sync",
+		"dev": "npm run sync && vite dev --host 0.0.0.0 --port 5173",
+		"build": "npm run sync && vite build",
+		"preview": "npm run sync && vite preview",
+		"check": "npm run sync && svelte-check --tsconfig ./tsconfig.json"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "^3.0.1",
+		"@sveltejs/kit": "2.5.7",
+		"svelte": "4.2.19",
+		"svelte-check": "^4.0.5",
+		"tslib": "^2.8.1",
+		"typescript": "^5.6.3",
+		"vite": "^5.4.11"
+	},
+	"dependencies": {
+		"clsx": "^2.1.1"
+	}
+}
